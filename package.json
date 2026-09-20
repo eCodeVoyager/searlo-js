@@ -1,0 +1,40 @@
+{
+  "name": "searlo",
+  "version": "0.2.0",
+  "description": "Official JavaScript/TypeScript client for the Searlo API — search, web data, AI answers and email verification",
+  "keywords": [
+    "serp",
+    "search",
+    "google",
+    "api",
+    "scraping",
+    "crawler",
+    "web-scraping",
+    "email-verification",
+    "langchain",
+    "ai-agents",
+    "mcp"
+  ],
+  "homepage": "https://searlo.tech",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eCodeVoyager/searlo-js.git"
+  },
+  "license": "MIT",
+  "author": "Searlo <hello@searlo.tech>",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test \"test/*.test.js\"",
+    "prepublishOnly": "npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}
