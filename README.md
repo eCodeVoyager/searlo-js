@@ -1,28 +1,40 @@
 # searlo
 
-Official JavaScript/TypeScript client for the [Searlo](https://searlo.tech) API — search, web data, AI answers and email verification.
+Official JavaScript/TypeScript client for the [Searlo](https://searlo.tech) API:
+live search results as clean JSON. Web, news, maps, shopping, full results pages,
+AI answers, web data and email verification, with one API key and one credit pool.
+
+## Quick start
 
 ```bash
 npm install searlo
 ```
 
-## Quickstart
-
-```ts
+```js
 import { Searlo } from "searlo";
-
-const client = new Searlo({ apiKey: "sk_..." }); // or set SEARLO_API_KEY env var
-
-const results = await client.search("best serp api");
-for (const item of results.organic) {
-  console.log(item.title, item.link);
-}
+const searlo = new Searlo({ apiKey: "sk_..." }); // or set SEARLO_API_KEY
+console.log((await searlo.search("best crm for startups")).organic);
 ```
 
 Get a free API key with 3,000 credits (no card required) at
 [dashboard.searlo.tech](https://dashboard.searlo.tech).
 
-CommonJS works the same way: `const { Searlo } = require("searlo")`.
+Top-level `await` needs an ES module (a `.mjs` file or `"type": "module"`).
+CommonJS works too: `const { Searlo } = require("searlo")`, then call the
+methods inside an `async` function. TypeScript types ship with the package.
+
+## Working with results
+
+```ts
+import { Searlo } from "searlo";
+
+const searlo = new Searlo(); // reads SEARLO_API_KEY
+
+const results = await searlo.search("best crm for startups", { gl: "us", num: 10 });
+for (const item of results.organic) {
+  console.log(item.position, item.title, item.link);
+}
+```
 
 ## Methods
 
@@ -37,13 +49,13 @@ CommonJS works the same way: `const { Searlo } = require("searlo")`.
 | `siteSearch(query, site, opts?)` | `/search/site` | `site:` operator |
 | `advanced(query, opts?)` | `/search/advanced` | File type, exact/exclude terms |
 | `suggestions(query, opts?)` | `/search/suggestions` | Autocomplete |
-| `trending(region?)` | `/search/trending` | Free — no credits charged |
+| `trending(region?)` | `/search/trending` | Free, no credits charged |
 | `batch(queries)` | `/search/batch` | Up to 10 queries per call |
-| `shopping(query, opts?)` | `/search/shopping` | Google Shopping results |
-| `serp(query, opts?)` | `/search/serp` | Full SERP — AI Overview, ads, PAA, knowledge graph |
+| `shopping(query, opts?)` | `/search/shopping` | Products, prices, merchants |
+| `serp(query, opts?)` | `/search/serp` | Full results page: AI overview, ads, related questions, knowledge panel |
 | `maps(query, opts?)` | `/search/maps` | Maps and local results |
-| `scholar(query, opts?)` | `/search/scholar` | Google Scholar |
-| `patents(query, opts?)` | `/search/patents` | Google Patents |
+| `scholar(query, opts?)` | `/search/scholar` | Scholarly articles and citations |
+| `patents(query, opts?)` | `/search/patents` | Patents |
 
 ### Web data
 
@@ -66,7 +78,7 @@ CommonJS works the same way: `const { Searlo } = require("searlo")`.
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| `ai(query, opts?)` | `/search/ai` | Ask an answer engine; `schema` adds structured JSON |
+| `ai(query, opts?)` | `/search/ai` | An AI answer engine's answer, with the sources it cited |
 | `verifyEmail(email)` | `/email-verifier/verify` | Real SMTP probe |
 
 ### Account
@@ -78,17 +90,16 @@ CommonJS works the same way: `const { Searlo } = require("searlo")`.
 
 ## Freshness and cost
 
-Web-data calls take `maxAge` — the oldest cached answer you will accept, in
+Web-data calls take `maxAge`: the oldest cached answer you will accept, in
 seconds. `0` always fetches live.
 
 ```ts
-await client.scrape("https://example.com/", { maxAge: 300 });  // ≤5 min old
-await client.scrape("https://example.com/", { maxAge: 0 });    // always live
+await searlo.scrape("https://example.com/", { maxAge: 300 }); // ≤5 min old
+await searlo.scrape("https://example.com/", { maxAge: 0 });   // always live
 ```
 
-A cache hit costs 1 credit. A fetch **your freshness request forces** costs 2,
-because it spends proxy egress and an exit identity that a cache hit does not.
-A plain cache miss — where you asked for no particular freshness — stays at 1.
+A cache hit costs 1 credit. A fetch **your freshness request forces** costs 2.
+A plain cache miss, where you asked for no particular freshness, stays at 1.
 Responses carry `credits` and an `X-Cache-Bypass` header when the surcharge
 applied.
 
@@ -99,7 +110,7 @@ best-effort and each one's outcome comes back with the content, so a selector
 that missed is visible rather than silently producing a thin page.
 
 ```ts
-const page = await client.scrape("https://example.com/search", {
+const page = await searlo.scrape("https://example.com/search", {
   actions: [
     { type: "click", selector: "#accept-cookies" },
     { type: "type", selector: "#q", text: "coffee" },
@@ -111,19 +122,16 @@ const page = await client.scrape("https://example.com/search", {
 console.log(page.actions); // [{ type: "click", ok: true }, ...]
 ```
 
-## Structured answers
+## AI answers
 
 ```ts
-const answer = await client.ai("what does the iPhone 17 Pro cost", {
-  engine: "perplexity",
-  schema: { price_usd: "number", currency: "string", announced: "string" },
-});
-console.log(answer.answer);      // the prose, always present
-console.log(answer.structured);  // { price_usd: 1199, ... }
+const answer = await searlo.ai("which crm do startups use", { engine: "gemini" });
+console.log(answer.answer);    // the answer text
+console.log(answer.citations); // each source it cited
+console.log(answer.sources);   // the unique cited domains
 ```
 
-Structuring is additive: if it fails you get the prose plus
-`structuredError`, never an error instead of the answer.
+Each engine has its own price per answer; `capabilities()` lists them.
 
 ## Errors
 
@@ -135,8 +143,9 @@ All errors subclass `SearloError`. Specific subclasses: `SearloAuthError`
 ```ts
 import { Searlo, SearloRateLimitError } from "searlo";
 
+const searlo = new Searlo();
 try {
-  await client.search("query");
+  await searlo.search("query");
 } catch (err) {
   if (err instanceof SearloRateLimitError) {
     // back off and retry
@@ -148,6 +157,15 @@ try {
 
 Node.js 18+ (uses the built-in `fetch`). No runtime dependencies.
 
+## Links
+
+- Docs: [searlo.tech/docs](https://searlo.tech/docs)
+- MCP server for AI agents: [searlo.tech/mcp](https://searlo.tech/mcp)
+- Changelog: [CHANGELOG.md](./CHANGELOG.md)
+
 ## License
 
 MIT
+
+Searlo is not affiliated with or endorsed by Google LLC or any other search
+engine or AI provider. All trademarks belong to their owners.

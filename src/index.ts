@@ -5,6 +5,15 @@ export type {
   ImageSearchOptions,
   NewsSearchOptions,
   AdvancedSearchOptions,
+  CacheOptions,
+  ScrapeAction,
+  ScrapeOptions,
+  MapOptions,
+  Webhook,
+  BatchScrapeOptions,
+  CrawlOptions,
+  FieldSchema,
+  AiOptions,
 } from "./client";
 export {
   SearloError,

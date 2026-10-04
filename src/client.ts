@@ -51,6 +51,19 @@ export interface CacheOptions {
   cache?: boolean;
 }
 
+/**
+ * One in-page step, run in order before the page is read. Every step is
+ * best-effort and its outcome comes back with the content. Implies `render`.
+ */
+export interface ScrapeAction {
+  type: "click" | "type" | "press" | "scroll" | "wait" | "waitForSelector" | "evaluate";
+  selector?: string;
+  text?: string;
+  key?: string;
+  ms?: number;
+  script?: string;
+}
+
 export interface ScrapeOptions extends CacheOptions {
   formats?: string[];
   render?: boolean;
@@ -60,6 +73,9 @@ export interface ScrapeOptions extends CacheOptions {
   excludeSelectors?: string[];
   waitForSelector?: string;
   timeout?: number;
+  actions?: ScrapeAction[];
+  chunk?: boolean;
+  chunkMaxTokens?: number;
 }
 
 export interface MapOptions extends CacheOptions {
@@ -106,15 +122,15 @@ export type FieldSchema = Record<
 >;
 
 export interface AiOptions {
+  /** Which answer engine to ask. Omit it to use the API's default engine. */
   engine?: "perplexity" | "chatgpt" | "copilot" | "gemini" | "aimode" | "grok";
   gl?: string;
   hl?: string;
   mode?: string;
   model?: string;
   location?: string;
+  /** `false` forces a fresh run instead of a recent cached answer. */
   cache?: boolean;
-  /** Ask for the answer as structured JSON as well as prose. */
-  schema?: FieldSchema;
 }
 
 /** Client for the Searlo API. */
@@ -124,7 +140,12 @@ export class Searlo {
   private timeoutMs: number;
 
   constructor(options: SearloOptions = {}) {
-    const apiKey = options.apiKey ?? process.env.SEARLO_API_KEY;
+    // `process` does not exist in browsers, Deno or edge workers; there the key
+    // must be passed explicitly, and a missing one should say so rather than
+    // throw a ReferenceError.
+    const envKey =
+      typeof process !== "undefined" ? process.env?.SEARLO_API_KEY : undefined;
+    const apiKey = options.apiKey ?? envKey;
     if (!apiKey) {
       throw new SearloError(
         "No API key provided. Pass { apiKey } or set the SEARLO_API_KEY " +
@@ -300,7 +321,7 @@ export class Searlo {
     return this.request("POST", "/search/batch", undefined, { queries });
   }
 
-  /** Google Shopping product results. */
+  /** Shopping results: product, price, merchant, rating and a link to buy. */
   shopping(query: string, opts: { num?: number; gl?: string; hl?: string } = {}): Promise<any> {
     return this.request("GET", "/search/shopping", {
       q: query,
@@ -400,39 +421,32 @@ export class Searlo {
   // -- AI answers ------------------------------------------------------------
 
   /**
-   * Ask an AI answer engine. Pass `schema` to get structured JSON alongside the
-   * prose - structuring never replaces the answer, and a structuring failure
-   * returns the prose with `structuredError` rather than nothing.
+   * Ask an AI answer engine. The answer comes back with the sources it cited
+   * and the unique cited domains. The price depends on the engine; see
+   * `capabilities()`.
    */
   ai(query: string, opts: AiOptions = {}): Promise<any> {
-    const { schema, ...rest } = opts;
-    return this.request(
-      "GET",
-      "/search/ai",
-      { q: query, ...rest, ...(schema ? { schema: JSON.stringify(schema) } : {}) },
-      undefined,
-      120000
-    );
+    return this.request("GET", "/search/ai", { q: query, ...opts }, undefined, 120000);
   }
 
   // -- SERP and verticals ----------------------------------------------------
 
-  /** Full Google SERP: organic plus AI Overview, ads, PAA and knowledge graph. */
+  /** The full results page: organic results plus the AI overview, ads, related questions and knowledge panel. */
   serp(query: string, opts: Record<string, unknown> = {}): Promise<any> {
     return this.request("GET", "/search/serp", { q: query, ...opts }, undefined, 60000);
   }
 
-  /** Maps search. */
+  /** Maps and local results: places with rating, address, phone and hours. */
   maps(query: string, opts: Record<string, unknown> = {}): Promise<any> {
     return this.request("GET", "/search/maps", { q: query, ...opts }, undefined, 60000);
   }
 
-  /** Google Scholar. */
+  /** Scholarly articles: authors, venue, year and citation counts. */
   scholar(query: string, opts: Record<string, unknown> = {}): Promise<any> {
     return this.request("GET", "/search/scholar", { q: query, ...opts }, undefined, 60000);
   }
 
-  /** Google Patents. */
+  /** Patent search. */
   patents(query: string, opts: Record<string, unknown> = {}): Promise<any> {
     return this.request("GET", "/search/patents", { q: query, ...opts }, undefined, 60000);
   }

@@ -3,34 +3,54 @@
   "version": "0.2.0",
   "description": "Official JavaScript/TypeScript client for the Searlo API — search, web data, AI answers and email verification",
   "keywords": [
+    "searlo",
+    "search-api",
     "serp",
-    "search",
-    "google",
-    "api",
+    "serp-api",
+    "web-search",
+    "news-search",
+    "maps",
+    "shopping",
     "scraping",
-    "crawler",
     "web-scraping",
+    "crawler",
+    "ai-answers",
     "email-verification",
-    "langchain",
     "ai-agents",
+    "llm",
     "mcp"
   ],
   "homepage": "https://searlo.tech",
+  "bugs": {
+    "url": "https://github.com/eCodeVoyager/searlo-js/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/eCodeVoyager/searlo-js.git"
   },
   "license": "MIT",
   "author": "Searlo <hello@searlo.tech>",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
   "engines": {
     "node": ">=18.0.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test \"test/*.test.js\"",
+    "test": "npm run build && node --test \"test/*.test.js\" \"test/*.test.mjs\"",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {
