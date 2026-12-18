@@ -14,8 +14,7 @@ All notable changes to `searlo` are listed here. The format follows
 - `search()` takes `dateRestrict`, `lr` and `cache`, and no longer sends the
   `format` parameter the API ignores (`format` stays in the type, unused).
 - Removed `trending()`: the endpoint has no data source.
-- Installs from GitHub (`npm install github:eCodeVoyager/searlo-js`) until the
-  npm release: a `prepare` script builds the package.
+- First release on npm: `npm install searlo`.
 
 ## 0.2.0: first public release
 

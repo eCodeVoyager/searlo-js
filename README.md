@@ -7,11 +7,8 @@ AI answers, web data and email verification, with one API key and one credit poo
 ## Quick start
 
 ```bash
-npm install github:eCodeVoyager/searlo-js
+npm install searlo
 ```
-
-The npm package (`npm install searlo`) is not published yet; until it is, install
-from GitHub as above (the package builds itself on install).
 
 ```js
 import { Searlo } from "searlo";
