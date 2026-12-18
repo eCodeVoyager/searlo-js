@@ -12,7 +12,16 @@ export interface SearloOptions {
   apiKey?: string;
   baseUrl?: string;
   timeoutMs?: number;
+  /**
+   * Retries for a retryable failure (a 429, or a 5xx/503 the API marks
+   * `retryable`), waiting the API's Retry-After (capped at 30 s) or an
+   * exponential backoff. Default 0: no retries.
+   */
+  maxRetries?: number;
 }
+
+const MAX_RETRY_WAIT_MS = 30_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface SearchOptions {
   num?: number;
@@ -21,16 +30,23 @@ export interface SearchOptions {
   gl?: string;
   hl?: string;
   engine?: string;
+  /** Only results from the last n days/weeks/months/years: "d7", "w2", "m6", "y1". */
+  dateRestrict?: string;
+  /** Language restriction, e.g. "lang_en". */
+  lr?: string;
+  /** false skips the cached copy and searches now (same credits). */
+  cache?: boolean;
+  /** @deprecated Ignored: answers are always JSON. Kept so existing code compiles. */
   format?: string;
 }
 
-export interface ImageSearchOptions extends Omit<SearchOptions, "engine" | "format"> {
+export interface ImageSearchOptions extends Omit<SearchOptions, "engine" | "format" | "dateRestrict" | "lr" | "cache"> {
   size?: string;
   imgType?: string;
   imgColorType?: string;
 }
 
-export interface NewsSearchOptions extends Omit<SearchOptions, "engine" | "format" | "safe"> {
+export interface NewsSearchOptions extends Omit<SearchOptions, "engine" | "format" | "safe" | "dateRestrict" | "lr" | "cache"> {
   dateRestrict?: string;
 }
 
@@ -138,6 +154,7 @@ export class Searlo {
   private apiKey: string;
   private baseUrl: string;
   private timeoutMs: number;
+  private maxRetries: number;
 
   constructor(options: SearloOptions = {}) {
     // `process` does not exist in browsers, Deno or edge workers; there the key
@@ -156,9 +173,28 @@ export class Searlo {
     this.apiKey = apiKey;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? 15000;
+    this.maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 0));
   }
 
   private async request<T>(
+    method: string,
+    path: string,
+    params?: Record<string, unknown>,
+    body?: unknown,
+    timeoutMs?: number
+  ): Promise<T> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.requestOnce<T>(method, path, params, body, timeoutMs);
+      } catch (err) {
+        if (!(err instanceof SearloAPIError) || !err.retryable || attempt >= this.maxRetries) throw err;
+        const wait = err.retryAfter !== undefined ? err.retryAfter * 1000 : 500 * 2 ** attempt;
+        await sleep(Math.min(MAX_RETRY_WAIT_MS, Math.max(0, wait)));
+      }
+    }
+  }
+
+  private async requestOnce<T>(
     method: string,
     path: string,
     params?: Record<string, unknown>,
@@ -199,21 +235,36 @@ export class Searlo {
     }
 
     const data = await this.safeJson(resp);
+    if (resp.status < 400) return data as T;
 
-    if (resp.status === 401) throw new SearloAuthError();
-    if (resp.status === 402) {
-      throw new SearloInsufficientCreditsError((data as any)?.message);
-    }
-    if (resp.status === 429) throw new SearloRateLimitError();
-    if (resp.status >= 400) {
-      throw new SearloAPIError((data as any)?.message ?? `Searlo API error (${resp.status})`, {
-        statusCode: resp.status,
-        retryable: Boolean((data as any)?.retryable),
-        errorCode: (data as any)?.errorCode,
-      });
-    }
-
-    return data as T;
+    // Everything the API said about the failure: code (a name, or 4201-4208 on
+    // rate limits) with codeName beside a number, the finer errorCode, the
+    // request id (body or X-Request-ID header) and Retry-After.
+    const d = (data && typeof data === "object" ? data : {}) as Record<string, any>;
+    const header = (name: string): string | null => {
+      try {
+        return (resp as any).headers?.get?.(name) ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const retryAfterRaw = header("retry-after") ?? d.retryAfterSec ?? d.retryAfter;
+    const retryAfter = retryAfterRaw !== null && retryAfterRaw !== undefined && Number.isFinite(Number(retryAfterRaw)) ? Number(retryAfterRaw) : undefined;
+    const opts = {
+      statusCode: resp.status,
+      retryable: typeof d.retryable === "boolean" ? d.retryable : resp.status === 429,
+      code: d.code ?? d.errorCode,
+      codeName: d.codeName,
+      errorCode: d.errorCode,
+      requestId: d.requestId ?? header("x-request-id") ?? undefined,
+      retryAfter,
+      body: data,
+    };
+    const message: string = d.message ?? `Searlo API error (${resp.status})`;
+    if (resp.status === 401) throw new SearloAuthError(message, opts);
+    if (resp.status === 402) throw new SearloInsufficientCreditsError(message, opts);
+    if (resp.status === 429) throw new SearloRateLimitError(message, opts);
+    throw new SearloAPIError(message, opts);
   }
 
   private async safeJson(resp: Response): Promise<unknown> {
@@ -234,7 +285,9 @@ export class Searlo {
       gl: opts.gl,
       hl: opts.hl,
       engine: opts.engine,
-      format: opts.format ?? "enhanced",
+      dateRestrict: opts.dateRestrict,
+      lr: opts.lr,
+      cache: opts.cache,
     });
   }
 
@@ -306,11 +359,6 @@ export class Searlo {
       limit: opts.limit ?? 10,
       hl: opts.hl ?? "en",
     });
-  }
-
-  /** Currently trending searches for a region. Does not consume credits. */
-  trending(region = "US"): Promise<any> {
-    return this.request("GET", "/search/trending", { region });
   }
 
   /** Run up to 10 plain-text queries in a single request. 1 credit per query. */

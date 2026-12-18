@@ -4,6 +4,19 @@ All notable changes to `searlo` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0: errors you can act on
+
+- Errors carry `code`, `codeName`, `requestId`, `retryAfter` and the full `body`;
+  `code` falls back to the API's `errorCode`, the request id to the
+  `X-Request-ID` header.
+- `maxRetries` option: retry retryable failures after `Retry-After` (capped at
+  30 s) or an exponential backoff. Off by default.
+- `search()` takes `dateRestrict`, `lr` and `cache`, and no longer sends the
+  `format` parameter the API ignores (`format` stays in the type, unused).
+- Removed `trending()`: the endpoint has no data source.
+- Installs from GitHub (`npm install github:eCodeVoyager/searlo-js`) until the
+  npm release: a `prepare` script builds the package.
+
 ## 0.2.0: first public release
 
 ### Search

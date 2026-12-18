@@ -1,6 +1,6 @@
 {
   "name": "searlo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Official JavaScript/TypeScript client for the Searlo API — search, web data, AI answers and email verification",
   "keywords": [
     "searlo",
@@ -51,7 +51,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test \"test/*.test.js\" \"test/*.test.mjs\"",
-    "prepublishOnly": "npm test"
+    "prepublishOnly": "npm test",
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

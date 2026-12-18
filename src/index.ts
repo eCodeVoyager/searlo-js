@@ -22,3 +22,4 @@ export {
   SearloInsufficientCreditsError,
   SearloRateLimitError,
 } from "./errors";
+export type { SearloAPIErrorOptions } from "./errors";

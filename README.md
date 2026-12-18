@@ -7,8 +7,11 @@ AI answers, web data and email verification, with one API key and one credit poo
 ## Quick start
 
 ```bash
-npm install searlo
+npm install github:eCodeVoyager/searlo-js
 ```
+
+The npm package (`npm install searlo`) is not published yet; until it is, install
+from GitHub as above (the package builds itself on install).
 
 ```js
 import { Searlo } from "searlo";
@@ -49,7 +52,6 @@ for (const item of results.organic) {
 | `siteSearch(query, site, opts?)` | `/search/site` | `site:` operator |
 | `advanced(query, opts?)` | `/search/advanced` | File type, exact/exclude terms |
 | `suggestions(query, opts?)` | `/search/suggestions` | Autocomplete |
-| `trending(region?)` | `/search/trending` | Free, no credits charged |
 | `batch(queries)` | `/search/batch` | Up to 10 queries per call |
 | `shopping(query, opts?)` | `/search/shopping` | Products, prices, merchants |
 | `serp(query, opts?)` | `/search/serp` | Full results page: AI overview, ads, related questions, knowledge panel |
@@ -137,8 +139,25 @@ Each engine has its own price per answer; `capabilities()` lists them.
 
 All errors subclass `SearloError`. Specific subclasses: `SearloAuthError`
 (bad key), `SearloInsufficientCreditsError` (402), `SearloRateLimitError`
-(429), `SearloAPIError` (everything else, has `.statusCode` / `.retryable`
-/ `.errorCode`).
+(429), `SearloAPIError` (everything else). Every API error carries what the
+API said:
+
+| Field | What it is |
+|---|---|
+| `statusCode` | HTTP status |
+| `code` | The stable code: a name (`VALIDATION_ERROR`, `AT_CAPACITY`, ...) or, on rate limits, a number (`4201`-`4208`) |
+| `codeName` | The name of a numeric code (`4203` → `CONCURRENCY_LIMIT`) |
+| `errorCode` | The finer reason when there is one (`invalid_api_key`, ...) |
+| `requestId` | Quote it to support, or paste it into the dashboard's Activity search |
+| `retryable`, `retryAfter` | Whether the same call can succeed later, and how many seconds to wait |
+| `body` | The full JSON the API answered |
+
+Pass `maxRetries` to retry retryable failures automatically (it waits the
+API's `Retry-After`, at most 30 s; default 0):
+
+```ts
+const searlo = new Searlo({ maxRetries: 3 });
+```
 
 ```ts
 import { Searlo, SearloRateLimitError } from "searlo";
